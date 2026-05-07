@@ -44,11 +44,17 @@ function isMegaFolderOnlyUrl(url: string): boolean {
     /^https?:\/\/(www\.)?mega\.nz\/#F!/i.test(url);
 }
 
-function findNodeById(nodes: any[], id: string): any {
+// megajs child nodes have downloadId = [rootHandle, nodeHandle]; nodeId is only set on root
+function getNodeHandle(node: any): string | undefined {
+  if (Array.isArray(node.downloadId)) return node.downloadId[1] as string;
+  return node.nodeId ?? node.downloadId;
+}
+
+function findNodeByHandle(nodes: any[], handle: string): any {
   for (const node of nodes) {
-    if (node.nodeId === id) return node;
-    if (node.directory && node.children) {
-      const found = findNodeById(node.children, id);
+    if (getNodeHandle(node) === handle) return node;
+    if (node.children) {
+      const found = findNodeByHandle(node.children, handle);
       if (found) return found;
     }
   }
@@ -76,11 +82,11 @@ async function downloadMegaFile(
     const rootFolder = File.fromURL(rootMatch[1]) as any;
     await rootFolder.loadAttributes();
 
-    fileNode = findNodeById(rootFolder.children ?? [], fileIdMatch[1]);
+    fileNode = findNodeByHandle(rootFolder.children ?? [], fileIdMatch[1]);
 
     if (!fileNode) {
       throw new Error(
-        "File not found in folder tree. The file may have been removed or the link is stale."
+        "File not found in the folder. The file may have been removed or the link may be stale."
       );
     }
   } else {

@@ -15,11 +15,18 @@ function extractSubfolderId(url: string): string | null {
   return folderSegments[folderSegments.length - 1][1] ?? null;
 }
 
-function findNodeById(nodes: any[], id: string): any {
+// megajs child nodes have downloadId = [rootHandle, nodeHandle]
+// nodeId is only set on MutableFile (logged-in) and root folder, not child File nodes
+function getNodeHandle(node: any): string | undefined {
+  if (Array.isArray(node.downloadId)) return node.downloadId[1] as string;
+  return node.nodeId ?? node.downloadId;
+}
+
+function findNodeByHandle(nodes: any[], handle: string): any {
   for (const node of nodes) {
-    if (node.nodeId === id) return node;
+    if (getNodeHandle(node) === handle) return node;
     if (node.children) {
-      const found = findNodeById(node.children, id);
+      const found = findNodeByHandle(node.children, handle);
       if (found) return found;
     }
   }
@@ -32,12 +39,13 @@ function collectMediaFiles(
 ): { name: string; size: number; nodeId: string; url: string }[] {
   const results: { name: string; size: number; nodeId: string; url: string }[] = [];
   for (const node of nodes) {
-    if (!node.directory && MEDIA_EXTENSIONS.test(node.name ?? "")) {
+    const handle = getNodeHandle(node);
+    if (!node.directory && MEDIA_EXTENSIONS.test(node.name ?? "") && handle) {
       results.push({
         name: node.name ?? "Unknown",
         size: node.size ?? 0,
-        nodeId: node.nodeId,
-        url: `${rootFolderBase}/file/${node.nodeId}`,
+        nodeId: handle,
+        url: `${rootFolderBase}/file/${handle}`,
       });
     }
     if (node.directory && node.children) {
@@ -78,7 +86,7 @@ router.post("/mega/browse", async (req, res) => {
     let folderName: string = rootFolder.name ?? "Folder";
 
     if (subfolderId) {
-      const subfolder = findNodeById(rootFolder.children ?? [], subfolderId);
+      const subfolder = findNodeByHandle(rootFolder.children ?? [], subfolderId);
       if (subfolder) {
         targetNodes = subfolder.children ?? [];
         folderName = subfolder.name ?? folderName;
