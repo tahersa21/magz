@@ -44,19 +44,54 @@ function isMegaFolderOnlyUrl(url: string): boolean {
     /^https?:\/\/(www\.)?mega\.nz\/#F!/i.test(url);
 }
 
+function findNodeById(nodes: any[], id: string): any {
+  for (const node of nodes) {
+    if (node.nodeId === id) return node;
+    if (node.directory && node.children) {
+      const found = findNodeById(node.children, id);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
 async function downloadMegaFile(
   url: string,
   destPath: string,
   onProgress?: (pct: number) => void
 ): Promise<void> {
   const { File } = await import("megajs");
-  const file = File.fromURL(url);
-  await file.loadAttributes();
 
-  const fileSize = (file as any).size as number | undefined;
+  let fileNode: any;
+
+  if (/\/folder\/[^#]+#[^/]+\/file\//i.test(url)) {
+    // Folder-file URL: load root folder explicitly and navigate to file node
+    const rootMatch = url.match(/^(https?:\/\/(?:www\.)?mega\.nz\/folder\/[^#]+#[^/]+)/i);
+    const fileIdMatch = url.match(/\/file\/([A-Za-z0-9_-]+)/i);
+
+    if (!rootMatch || !fileIdMatch) {
+      throw new Error("Could not parse folder-file URL");
+    }
+
+    const rootFolder = File.fromURL(rootMatch[1]) as any;
+    await rootFolder.loadAttributes();
+
+    fileNode = findNodeById(rootFolder.children ?? [], fileIdMatch[1]);
+
+    if (!fileNode) {
+      throw new Error(
+        "File not found in folder tree. The file may have been removed or the link is stale."
+      );
+    }
+  } else {
+    fileNode = File.fromURL(url);
+    await (fileNode as any).loadAttributes();
+  }
+
+  const fileSize = (fileNode as any).size as number | undefined;
 
   return new Promise((resolve, reject) => {
-    const stream = file.download({});
+    const stream = fileNode.download({});
     const writeStream = fs.createWriteStream(destPath);
 
     let downloaded = 0;
