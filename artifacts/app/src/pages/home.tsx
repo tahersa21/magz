@@ -43,10 +43,13 @@ export default function Home() {
       return;
     }
 
-    if (/mega\.nz\/folder\//i.test(trimmed) || /mega\.nz\/#F!/i.test(trimmed)) {
+    const isFolderFileUrl = /mega\.nz\/folder\/[^#]+#[^/]+\/file\//i.test(trimmed);
+    const isFolderOnlyUrl = !isFolderFileUrl && (/mega\.nz\/folder\//i.test(trimmed) || /mega\.nz\/#F!/i.test(trimmed));
+
+    if (isFolderOnlyUrl) {
       toast({
         title: "Folder link detected",
-        description: "This is a shared folder link. Please open the folder in mega.nz, right-click the specific video file, and copy its direct link (mega.nz/file/...).",
+        description: "To get the file link: open the folder in mega.nz → right-click the video → \"Get link\" → copy it. The link should contain \"/file/\" in it.",
         variant: "destructive"
       });
       return;

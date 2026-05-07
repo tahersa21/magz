@@ -32,7 +32,14 @@ function isMegaUrl(url: string): boolean {
   return /^https?:\/\/(www\.)?mega\.nz\//i.test(url);
 }
 
-function isMegaFolderUrl(url: string): boolean {
+// mega.nz/folder/ID#KEY/file/FILE_ID — a specific file inside a shared folder (supported)
+function isMegaFolderFileUrl(url: string): boolean {
+  return /^https?:\/\/(www\.)?mega\.nz\/folder\/[^#]+#[^/]+\/file\//i.test(url);
+}
+
+// mega.nz/folder/... without /file/ — a folder or subfolder link (not supported)
+function isMegaFolderOnlyUrl(url: string): boolean {
+  if (isMegaFolderFileUrl(url)) return false;
   return /^https?:\/\/(www\.)?mega\.nz\/folder\//i.test(url) ||
     /^https?:\/\/(www\.)?mega\.nz\/#F!/i.test(url);
 }
@@ -211,11 +218,11 @@ router.post("/transcribe", async (req, res) => {
     return;
   }
 
-  if (isMegaFolderUrl(trimmedUrl)) {
+  if (isMegaFolderOnlyUrl(trimmedUrl)) {
     res.status(400).json({
       error: "FOLDER_URL",
       message:
-        "This is a folder link — please open the folder in mega.nz, right-click the specific video file, and copy the direct file link (mega.nz/file/...).",
+        "This is a folder link. To get the file link: open the folder in mega.nz → right-click the video → \"Get link\" → copy the link. It should contain \"/file/\" in it.",
     });
     return;
   }
