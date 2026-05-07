@@ -17,8 +17,10 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
+  BrowseMegaFolderBody,
   ErrorResponse,
   HealthStatus,
+  MegaFolderContents,
   TranscribeVideoBody,
   TranscriptionResult,
   TranscriptionStatus,
@@ -285,3 +287,90 @@ export function useGetTranscriptionStatus<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * Lists video and audio files available in a mega.nz shared folder URL
+ * @summary Browse files in a mega.nz shared folder
+ */
+export const getBrowseMegaFolderUrl = () => {
+  return `/api/mega/browse`;
+};
+
+export const browseMegaFolder = async (
+  browseMegaFolderBody: BrowseMegaFolderBody,
+  options?: RequestInit,
+): Promise<MegaFolderContents> => {
+  return customFetch<MegaFolderContents>(getBrowseMegaFolderUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(browseMegaFolderBody),
+  });
+};
+
+export const getBrowseMegaFolderMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof browseMegaFolder>>,
+    TError,
+    { data: BodyType<BrowseMegaFolderBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof browseMegaFolder>>,
+  TError,
+  { data: BodyType<BrowseMegaFolderBody> },
+  TContext
+> => {
+  const mutationKey = ["browseMegaFolder"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof browseMegaFolder>>,
+    { data: BodyType<BrowseMegaFolderBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return browseMegaFolder(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type BrowseMegaFolderMutationResult = NonNullable<
+  Awaited<ReturnType<typeof browseMegaFolder>>
+>;
+export type BrowseMegaFolderMutationBody = BodyType<BrowseMegaFolderBody>;
+export type BrowseMegaFolderMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Browse files in a mega.nz shared folder
+ */
+export const useBrowseMegaFolder = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof browseMegaFolder>>,
+    TError,
+    { data: BodyType<BrowseMegaFolderBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof browseMegaFolder>>,
+  TError,
+  { data: BodyType<BrowseMegaFolderBody> },
+  TContext
+> => {
+  return useMutation(getBrowseMegaFolderMutationOptions(options));
+};

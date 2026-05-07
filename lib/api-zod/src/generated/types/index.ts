@@ -6,8 +6,11 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./browseMegaFolderBody";
 export * from "./errorResponse";
 export * from "./healthStatus";
+export * from "./megaFile";
+export * from "./megaFolderContents";
 export * from "./transcribeVideoBody";
 export * from "./transcriptionResult";
 export * from "./transcriptionStatus";

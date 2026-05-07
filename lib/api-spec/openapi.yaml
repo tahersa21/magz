@@ -82,6 +82,37 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /mega/browse:
+    post:
+      operationId: browseMegaFolder
+      tags: [transcribe]
+      summary: Browse files in a mega.nz shared folder
+      description: Lists video and audio files available in a mega.nz shared folder URL
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BrowseMegaFolderBody"
+      responses:
+        "200":
+          description: List of media files in the folder
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MegaFolderContents"
+        "400":
+          description: Invalid folder URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Failed to load folder
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 components:
   schemas:
     HealthStatus:
@@ -147,3 +178,44 @@ components:
       required:
         - error
         - message
+    BrowseMegaFolderBody:
+      type: object
+      properties:
+        url:
+          type: string
+          description: The mega.nz folder URL to browse
+      required:
+        - url
+    MegaFile:
+      type: object
+      properties:
+        name:
+          type: string
+          description: File name
+        size:
+          type: integer
+          description: File size in bytes
+        nodeId:
+          type: string
+          description: Mega.nz node ID
+        url:
+          type: string
+          description: Constructed download URL for this file
+      required:
+        - name
+        - size
+        - nodeId
+        - url
+    MegaFolderContents:
+      type: object
+      properties:
+        files:
+          type: array
+          items:
+            $ref: "#/components/schemas/MegaFile"
+        folderName:
+          type: string
+          description: Name of the folder or subfolder being browsed
+      required:
+        - files
+        - folderName

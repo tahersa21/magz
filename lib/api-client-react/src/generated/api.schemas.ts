@@ -50,3 +50,25 @@ export interface ErrorResponse {
   error: string;
   message: string;
 }
+
+export interface BrowseMegaFolderBody {
+  /** The mega.nz folder URL to browse */
+  url: string;
+}
+
+export interface MegaFile {
+  /** File name */
+  name: string;
+  /** File size in bytes */
+  size: number;
+  /** Mega.nz node ID */
+  nodeId: string;
+  /** Constructed download URL for this file */
+  url: string;
+}
+
+export interface MegaFolderContents {
+  files: MegaFile[];
+  /** Name of the folder or subfolder being browsed */
+  folderName: string;
+}

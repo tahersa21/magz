@@ -71,3 +71,25 @@ export const GetTranscriptionStatusResponse = zod.object({
     .optional(),
   error: zod.string().optional(),
 });
+
+/**
+ * Lists video and audio files available in a mega.nz shared folder URL
+ * @summary Browse files in a mega.nz shared folder
+ */
+export const BrowseMegaFolderBody = zod.object({
+  url: zod.string().describe("The mega.nz folder URL to browse"),
+});
+
+export const BrowseMegaFolderResponse = zod.object({
+  files: zod.array(
+    zod.object({
+      name: zod.string().describe("File name"),
+      size: zod.number().describe("File size in bytes"),
+      nodeId: zod.string().describe("Mega.nz node ID"),
+      url: zod.string().describe("Constructed download URL for this file"),
+    }),
+  ),
+  folderName: zod
+    .string()
+    .describe("Name of the folder or subfolder being browsed"),
+});
