@@ -31,7 +31,10 @@ export default function Home() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!url.trim()) return;
-    if (!url.includes("mega.nz")) {
+
+    const trimmed = url.trim();
+
+    if (!trimmed.includes("mega.nz")) {
       toast({
         title: "Invalid URL",
         description: "Please provide a valid mega.nz link.",
@@ -40,21 +43,32 @@ export default function Home() {
       return;
     }
 
+    if (/mega\.nz\/folder\//i.test(trimmed) || /mega\.nz\/#F!/i.test(trimmed)) {
+      toast({
+        title: "Folder link detected",
+        description: "This is a shared folder link. Please open the folder in mega.nz, right-click the specific video file, and copy its direct link (mega.nz/file/...).",
+        variant: "destructive"
+      });
+      return;
+    }
+
     setJobId(null);
     transcribeMutation.mutate(
-      { data: { url: url.trim() } },
+      { data: { url: trimmed } },
       {
         onSuccess: (data) => {
           if (data.jobId) {
             setJobId(data.jobId);
-          } else if (data.text) {
-            // Edge case: immediate return
           }
         },
-        onError: () => {
+        onError: (err: unknown) => {
+          const serverMsg =
+            (err as any)?.response?.data?.message ||
+            (err as any)?.message ||
+            "Failed to start the transcription process.";
           toast({
-            title: "Transcription Failed",
-            description: "Failed to start the transcription process.",
+            title: "Error",
+            description: serverMsg,
             variant: "destructive"
           });
         }
