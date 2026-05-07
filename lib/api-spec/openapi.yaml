@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: transcribe
+    description: Audio transcription operations
 paths:
   /healthz:
     get:
@@ -24,6 +26,62 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /transcribe:
+    post:
+      operationId: transcribeVideo
+      tags: [transcribe]
+      summary: Transcribe audio from mega.nz video
+      description: Downloads a mega.nz video, extracts audio, and transcribes it using OpenAI Whisper
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TranscribeVideoBody"
+      responses:
+        "200":
+          description: Transcription result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TranscriptionResult"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /transcribe/status/{jobId}:
+    get:
+      operationId: getTranscriptionStatus
+      tags: [transcribe]
+      summary: Get transcription job status
+      description: Poll the status of an ongoing transcription job
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Job status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TranscriptionStatus"
+        "404":
+          description: Job not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 components:
   schemas:
     HealthStatus:
@@ -33,4 +91,59 @@ components:
           type: string
       required:
         - status
-
+    TranscribeVideoBody:
+      type: object
+      properties:
+        url:
+          type: string
+          description: The mega.nz video URL to transcribe
+      required:
+        - url
+    TranscriptionResult:
+      type: object
+      properties:
+        text:
+          type: string
+          description: The transcribed text
+        jobId:
+          type: string
+          description: The job ID for status polling
+        wordCount:
+          type: integer
+          description: Number of words in the transcription
+        charCount:
+          type: integer
+          description: Number of characters in the transcription
+      required:
+        - text
+    TranscriptionStatus:
+      type: object
+      properties:
+        jobId:
+          type: string
+        status:
+          type: string
+          enum: [downloading, extracting, transcribing, done, error]
+        message:
+          type: string
+        progress:
+          type: integer
+          description: Progress percentage 0-100
+        result:
+          $ref: "#/components/schemas/TranscriptionResult"
+        error:
+          type: string
+      required:
+        - jobId
+        - status
+        - message
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+      required:
+        - error
+        - message

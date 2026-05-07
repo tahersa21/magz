@@ -5,18 +5,27 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import type {
+  MutationFunction,
   QueryFunction,
   QueryKey,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult,
 } from "@tanstack/react-query";
 
-import type { HealthStatus } from "./api.schemas";
+import type {
+  ErrorResponse,
+  HealthStatus,
+  TranscribeVideoBody,
+  TranscriptionResult,
+  TranscriptionStatus,
+} from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
-import type { ErrorType } from "../custom-fetch";
+import type { ErrorType, BodyType } from "../custom-fetch";
 
 type AwaitedInput<T> = PromiseLike<T> | T;
 
@@ -92,6 +101,183 @@ export function useHealthCheck<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getHealthCheckQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Downloads a mega.nz video, extracts audio, and transcribes it using OpenAI Whisper
+ * @summary Transcribe audio from mega.nz video
+ */
+export const getTranscribeVideoUrl = () => {
+  return `/api/transcribe`;
+};
+
+export const transcribeVideo = async (
+  transcribeVideoBody: TranscribeVideoBody,
+  options?: RequestInit,
+): Promise<TranscriptionResult> => {
+  return customFetch<TranscriptionResult>(getTranscribeVideoUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(transcribeVideoBody),
+  });
+};
+
+export const getTranscribeVideoMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof transcribeVideo>>,
+    TError,
+    { data: BodyType<TranscribeVideoBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof transcribeVideo>>,
+  TError,
+  { data: BodyType<TranscribeVideoBody> },
+  TContext
+> => {
+  const mutationKey = ["transcribeVideo"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof transcribeVideo>>,
+    { data: BodyType<TranscribeVideoBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return transcribeVideo(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type TranscribeVideoMutationResult = NonNullable<
+  Awaited<ReturnType<typeof transcribeVideo>>
+>;
+export type TranscribeVideoMutationBody = BodyType<TranscribeVideoBody>;
+export type TranscribeVideoMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Transcribe audio from mega.nz video
+ */
+export const useTranscribeVideo = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof transcribeVideo>>,
+    TError,
+    { data: BodyType<TranscribeVideoBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof transcribeVideo>>,
+  TError,
+  { data: BodyType<TranscribeVideoBody> },
+  TContext
+> => {
+  return useMutation(getTranscribeVideoMutationOptions(options));
+};
+
+/**
+ * Poll the status of an ongoing transcription job
+ * @summary Get transcription job status
+ */
+export const getGetTranscriptionStatusUrl = (jobId: string) => {
+  return `/api/transcribe/status/${jobId}`;
+};
+
+export const getTranscriptionStatus = async (
+  jobId: string,
+  options?: RequestInit,
+): Promise<TranscriptionStatus> => {
+  return customFetch<TranscriptionStatus>(getGetTranscriptionStatusUrl(jobId), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetTranscriptionStatusQueryKey = (jobId: string) => {
+  return [`/api/transcribe/status/${jobId}`] as const;
+};
+
+export const getGetTranscriptionStatusQueryOptions = <
+  TData = Awaited<ReturnType<typeof getTranscriptionStatus>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  jobId: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getTranscriptionStatus>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetTranscriptionStatusQueryKey(jobId);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getTranscriptionStatus>>
+  > = ({ signal }) =>
+    getTranscriptionStatus(jobId, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!jobId,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getTranscriptionStatus>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetTranscriptionStatusQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getTranscriptionStatus>>
+>;
+export type GetTranscriptionStatusQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Get transcription job status
+ */
+
+export function useGetTranscriptionStatus<
+  TData = Awaited<ReturnType<typeof getTranscriptionStatus>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  jobId: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getTranscriptionStatus>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetTranscriptionStatusQueryOptions(jobId, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

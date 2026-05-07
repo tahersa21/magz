@@ -8,3 +8,45 @@
 export interface HealthStatus {
   status: string;
 }
+
+export interface TranscribeVideoBody {
+  /** The mega.nz video URL to transcribe */
+  url: string;
+}
+
+export interface TranscriptionResult {
+  /** The transcribed text */
+  text: string;
+  /** The job ID for status polling */
+  jobId?: string;
+  /** Number of words in the transcription */
+  wordCount?: number;
+  /** Number of characters in the transcription */
+  charCount?: number;
+}
+
+export type TranscriptionStatusStatus =
+  (typeof TranscriptionStatusStatus)[keyof typeof TranscriptionStatusStatus];
+
+export const TranscriptionStatusStatus = {
+  downloading: "downloading",
+  extracting: "extracting",
+  transcribing: "transcribing",
+  done: "done",
+  error: "error",
+} as const;
+
+export interface TranscriptionStatus {
+  jobId: string;
+  status: TranscriptionStatusStatus;
+  message: string;
+  /** Progress percentage 0-100 */
+  progress?: number;
+  result?: TranscriptionResult;
+  error?: string;
+}
+
+export interface ErrorResponse {
+  error: string;
+  message: string;
+}

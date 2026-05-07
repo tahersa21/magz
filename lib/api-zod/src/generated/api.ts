@@ -14,3 +14,60 @@ import * as zod from "zod";
 export const HealthCheckResponse = zod.object({
   status: zod.string(),
 });
+
+/**
+ * Downloads a mega.nz video, extracts audio, and transcribes it using OpenAI Whisper
+ * @summary Transcribe audio from mega.nz video
+ */
+export const TranscribeVideoBody = zod.object({
+  url: zod.string().describe("The mega.nz video URL to transcribe"),
+});
+
+export const TranscribeVideoResponse = zod.object({
+  text: zod.string().describe("The transcribed text"),
+  jobId: zod.string().optional().describe("The job ID for status polling"),
+  wordCount: zod
+    .number()
+    .optional()
+    .describe("Number of words in the transcription"),
+  charCount: zod
+    .number()
+    .optional()
+    .describe("Number of characters in the transcription"),
+});
+
+/**
+ * Poll the status of an ongoing transcription job
+ * @summary Get transcription job status
+ */
+export const GetTranscriptionStatusParams = zod.object({
+  jobId: zod.coerce.string(),
+});
+
+export const GetTranscriptionStatusResponse = zod.object({
+  jobId: zod.string(),
+  status: zod.enum([
+    "downloading",
+    "extracting",
+    "transcribing",
+    "done",
+    "error",
+  ]),
+  message: zod.string(),
+  progress: zod.number().optional().describe("Progress percentage 0-100"),
+  result: zod
+    .object({
+      text: zod.string().describe("The transcribed text"),
+      jobId: zod.string().optional().describe("The job ID for status polling"),
+      wordCount: zod
+        .number()
+        .optional()
+        .describe("Number of words in the transcription"),
+      charCount: zod
+        .number()
+        .optional()
+        .describe("Number of characters in the transcription"),
+    })
+    .optional(),
+  error: zod.string().optional(),
+});

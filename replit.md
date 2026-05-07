@@ -1,36 +1,46 @@
-# [Project name]
+# Mega.nz Audio Transcriber
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+A full-stack web app that downloads a mega.nz video, extracts the audio, and transcribes it to text using OpenAI Whisper — all in the browser.
 
 ## Run & Operate
 
-- `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
+- `pnpm --filter @workspace/api-server run dev` — run the API server (port 8080)
+- `pnpm --filter @workspace/app run dev` — run the frontend (port 23863)
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run build` — typecheck + build all packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- Required env: `DATABASE_URL` — Postgres connection string
 
 ## Stack
 
 - pnpm workspaces, Node.js 24, TypeScript 5.9
 - API: Express 5
-- DB: PostgreSQL + Drizzle ORM
-- Validation: Zod (`zod/v4`), `drizzle-zod`
+- Frontend: React + Vite (Wouter routing, TanStack React Query, shadcn/ui)
+- AI: OpenAI Whisper (`gpt-4o-mini-transcribe`) via Replit AI Integrations proxy
+- Video download: megajs (no CLI tools required)
+- Audio extraction: fluent-ffmpeg + @ffmpeg-installer/ffmpeg (bundled binary)
 - API codegen: Orval (from OpenAPI spec)
 - Build: esbuild (CJS bundle)
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- `lib/api-spec/openapi.yaml` — OpenAPI source of truth
+- `lib/api-client-react/src/generated/` — generated React Query hooks
+- `lib/api-zod/src/generated/` — generated Zod validation schemas
+- `artifacts/api-server/src/routes/transcribe.ts` — transcription route (POST /api/transcribe, GET /api/transcribe/status/:jobId)
+- `artifacts/app/src/pages/home.tsx` — main transcription UI page
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- Transcription is async: POST /api/transcribe immediately returns a `jobId`; frontend polls GET /api/transcribe/status/:jobId every 2 seconds
+- In-memory job store (Map) — suitable for single-instance dev; jobs are cleaned up after completion
+- ffmpeg binary is bundled via @ffmpeg-installer/ffmpeg — no system install needed
+- megajs downloads files in Node.js without needing CLI tools (megatools)
+- Temp files written to /tmp/mega-{uuid}/ and always cleaned up in finally block
+- OpenAI Whisper via Replit AI Integrations proxy — no user API key required
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+Users paste a public mega.nz video link, click "Start Transcription", and watch live progress through: Downloading → Extracting audio → Transcribing → Done. The full transcription text is displayed with word/character counts and a copy-to-clipboard button. Errors are shown clearly (invalid URL, download failure, etc.).
 
 ## User preferences
 
@@ -38,7 +48,9 @@ _Populate as you build — explicit user instructions worth remembering across s
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
+- Large files can take several minutes (the UI shows a warning)
+- OpenAI Whisper supports audio up to 25MB — very large videos may fail at the transcription step
+- Always run `pnpm --filter @workspace/api-spec run codegen` after changing openapi.yaml, then manually restore `lib/api-zod/src/index.ts` to only export from `./generated/api` (codegen regenerates both exports causing a TS2308 ambiguity)
 
 ## Pointers
 

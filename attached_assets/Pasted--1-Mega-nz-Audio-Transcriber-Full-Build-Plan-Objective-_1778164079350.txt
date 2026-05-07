@@ -1,0 +1,217 @@
+#1 - Mega.nz Audio Transcriber — Full Build Plan
+
+Objective
+
+Build a full-stack web application that:
+
+Accepts a mega.nz video link from the user
+
+Downloads the video on the server
+
+Extracts the audio track using ffmpeg
+
+Transcribes the audio to text using OpenAI Whisper (via Replit AI Integrations — no API key needed)
+
+Displays the full transcription to the user in the browser
+
+Architecture
+
+Frontend — React + Vite (react-vite artifact at /)
+
+Single-page app with a URL input field and a submit button
+
+Shows live status updates: Downloading → Extracting audio → Transcribing → Done
+
+Displays the transcription result with a copy button
+
+Shows clear error messages if the link is invalid or download fails
+
+Backend — Express API Server (artifacts/api-server)
+
+POST /api/transcribe — accepts { url: string }, processes the video, returns { text: string }
+
+Uses megajs npm package to download the video file from mega.nz
+
+Uses ffmpeg (system binary via fluent-ffmpeg) to extract audio as mp3/wav
+
+Sends audio to OpenAI Whisper (gpt-4o-mini-transcribe) via Replit AI Integrations proxy
+
+Streams progress status back or uses polling — keep it simple with SSE or long-poll
+
+Cleans up temp files after transcription
+
+Implementation Steps
+
+1. Backend Setup
+
+Install dependencies in artifacts/api-server:
+
+megajs — download files from mega.nz without CLI tools
+
+fluent-ffmpeg — Node.js wrapper for ffmpeg
+
+@ffmpeg-installer/ffmpeg — bundles ffmpeg binary (no system install needed)
+
+openai — OpenAI SDK for Whisper transcription
+
+multer or tmp — temp file management
+
+New API route: artifacts/api-server/src/routes/transcribe.ts
+
+POST /api/transcribe
+
+Body: { url: string }
+
+Response: { text: string } or SSE stream with status updates
+
+
+
+Flow inside the route:
+
+Validate the URL is a mega.nz link
+
+Use megajs to download the file to a temp directory (/tmp/mega-<uuid>/video.*)
+
+Run ffmpeg to extract audio → /tmp/mega-<uuid>/audio.mp3
+
+Read the audio file and send to OpenAI Whisper for transcription
+
+Delete the temp directory
+
+Return { text: transcription }
+
+Register the route in artifacts/api-server/src/routes/index.ts
+
+Set up OpenAI client using Replit AI Integrations:
+
+Base URL: https://replit-ai-proxy.replit.com/v1 (from ai-integrations-openai skill)
+
+Model: gpt-4o-mini-transcribe
+
+Auth: use the Replit-managed API key from env
+
+2. OpenAPI Spec Update
+
+Add the transcribe endpoint to lib/api-spec/openapi.yaml:
+
+/transcribe:
+
+post:
+
+operationId: transcribeVideo
+
+summary: Transcribe audio from mega.nz video
+
+requestBody:
+
+required: true
+
+content:
+
+application/json:
+
+schema:
+
+type: object
+
+properties:
+
+url:
+
+type: string
+
+required: [url]
+
+responses:
+
+'200':
+
+description: Transcription result
+
+content:
+
+application/json:
+
+schema:
+
+type: object
+
+properties:
+
+text:
+
+type: string
+
+jobId:
+
+type: string
+
+
+
+Run codegen after updating the spec.
+
+3. Frontend — React + Vite artifact (slug: app, previewPath: /)
+
+Pages:
+
+/ — main transcription page
+
+UI Components:
+
+URL input box (full width, prominent)
+
+"Start Transcription" button
+
+Progress indicator with status text (Downloading video... → Extracting audio... → Transcribing... → Done!)
+
+Transcription result text area (read-only, scrollable, monospace or clean readable font)
+
+Copy to clipboard button
+
+Character/word count display
+
+Error state display
+
+API integration:
+
+Use generated hook useTranscribeVideo to POST the URL
+
+Show loading states during the entire pipeline (can take 30s–5min)
+
+Handle errors gracefully with user-friendly Arabic/English messages
+
+Key Technical Notes
+
+megajs works in Node.js without needing system CLI tools (megatools)
+
+@ffmpeg-installer/ffmpeg bundles the ffmpeg binary — no nix config needed
+
+OpenAI Whisper via Replit proxy handles audio files up to 25MB — warn the user for very large videos
+
+Use tmp or uuid + /tmp for temp file management; always clean up in a finally block
+
+Set a timeout on the download (e.g. 10 minutes) to avoid hanging requests
+
+The frontend should use a long polling or simple await on the POST (axios timeout set high)
+
+Artifact to Create
+
+Type: react-vite
+
+Slug: app
+
+Preview path: /
+
+Title: "Mega.nz Audio Transcriber"
+
+Done Criteria
+
+User can paste any public mega.nz video link and click submit
+
+The app downloads, extracts audio, and returns the full text transcription
+
+Status updates are shown during processing
+
+The transcription is displayed and can be copied
+
+Errors are shown clearly (invalid URL, download failure, file too large, etc.)
