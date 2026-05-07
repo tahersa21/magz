@@ -184,7 +184,7 @@ export default function Home() {
                 <div className="space-y-1">
                   <h3 className="font-medium text-destructive text-sm">Transcription Error</h3>
                   <p className="text-sm text-destructive/80" data-testid="error-message">
-                    {statusData?.message || statusError?.message || "An unexpected error occurred during transcription."}
+                    {statusData?.error || statusData?.message || statusError?.message || "An unexpected error occurred during transcription."}
                   </p>
                   <Button 
                     variant="outline" 

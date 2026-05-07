@@ -32,6 +32,11 @@ function isMegaUrl(url: string): boolean {
   return /^https?:\/\/(www\.)?mega\.nz\//i.test(url);
 }
 
+function isMegaFolderUrl(url: string): boolean {
+  return /^https?:\/\/(www\.)?mega\.nz\/folder\//i.test(url) ||
+    /^https?:\/\/(www\.)?mega\.nz\/#F!/i.test(url);
+}
+
 async function downloadMegaFile(
   url: string,
   destPath: string,
@@ -166,14 +171,14 @@ async function processTranscription(
       result,
     });
   } catch (err: unknown) {
-    const message =
-      err instanceof Error ? err.message : "Unknown error occurred";
+    const detail = err instanceof Error ? err.message : "Unknown error occurred";
+    console.error(`[transcribe] job ${jobId} failed:`, err);
     jobs.set(jobId, {
       jobId,
       status: "error",
-      message: "Transcription failed",
+      message: detail,
       progress: 0,
-      error: message,
+      error: detail,
     });
   } finally {
     try {
@@ -202,6 +207,15 @@ router.post("/transcribe", async (req, res) => {
       error: "INVALID_URL",
       message:
         "Only mega.nz links are supported (e.g. https://mega.nz/file/...)",
+    });
+    return;
+  }
+
+  if (isMegaFolderUrl(trimmedUrl)) {
+    res.status(400).json({
+      error: "FOLDER_URL",
+      message:
+        "This is a folder link — please open the folder in mega.nz, right-click the specific video file, and copy the direct file link (mega.nz/file/...).",
     });
     return;
   }
