@@ -11,6 +11,7 @@ import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import {
   Copy,
+  Download,
   AlertCircle,
   CheckCircle2,
   Mic,
@@ -172,6 +173,16 @@ export default function Home() {
     } catch {
       toast({ title: "Failed to copy", variant: "destructive" });
     }
+  }
+
+  function downloadText(text: string) {
+    const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "transcription.txt";
+    a.click();
+    URL.revokeObjectURL(url);
   }
 
   return (
@@ -403,7 +414,17 @@ export default function Home() {
             </div>
 
             <Card className="relative overflow-hidden group border-border/50 bg-card/50">
-              <div className="absolute top-4 right-4">
+              <div className="absolute top-4 right-4 flex gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="gap-2 shadow-sm"
+                  onClick={() => downloadText(resultText)}
+                  data-testid="button-download"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Download
+                </Button>
                 <Button
                   variant="secondary"
                   size="sm"
@@ -412,7 +433,7 @@ export default function Home() {
                   data-testid="button-copy"
                 >
                   <Copy className="w-3.5 h-3.5" />
-                  Copy Text
+                  Copy
                 </Button>
               </div>
               <div className="p-6 max-h-[500px] overflow-y-auto">
